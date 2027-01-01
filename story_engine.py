@@ -161,6 +161,91 @@ def create_story(title, chapter_text="", hero_desc="", style="classic_2d",
     return save_story(story)
 
 
+def import_story_json(data):
+    """Create a Story Studio project directly from a JSON recipe dict."""
+    if not isinstance(data, dict):
+        raise ValueError("Story JSON must be an object")
+    valid_styles = set(CARTOON_STYLES.keys())
+    valid_voices = set(KOKORO_VOICES.keys())
+    valid_music = set(list_music())
+
+    style = data.get("style", "storybook_3d")
+    if style not in valid_styles:
+        style = "storybook_3d"
+    nv = data.get("narrator_voice", "bm_george")
+    if nv not in valid_voices:
+        nv = "bm_george"
+    hv = data.get("hero_voice", "am_puck")
+    if hv not in valid_voices:
+        hv = "am_puck"
+    mus = data.get("music", "adventure_fantasy.wav")
+    if mus and mus not in valid_music:
+        mus = "adventure_fantasy.wav" if "adventure_fantasy.wav" in valid_music else (next(iter(valid_music), ""))
+
+    st = create_story(
+        title=str(data.get("title") or "Untitled Story"),
+        chapter_text=str(data.get("chapter_text") or data.get("story") or ""),
+        hero_desc=str(data.get("hero_desc") or data.get("hero_bible") or ""),
+        style=style,
+        narrator_voice=nv,
+        hero_voice=hv,
+        music=mus,
+        target_shots=max(4, min(45, int(data.get("target_shots") or 20))),
+        shot_duration=float(data.get("shot_duration") or 4.0),
+    )
+    if isinstance(data.get("shots"), list) and data["shots"]:
+        st["shots"] = data["shots"]
+        st = save_story(st)
+    return st
+
+
+def quick_fill_story(idea, auto_plan=False, log_fn=print):
+    """Turn any freeform user idea into a complete Story Studio JSON recipe via local Qwen."""
+    idea = (idea or "").strip()
+    if not idea:
+        raise ValueError("Enter a story idea first!")
+    styles_info = {k: v["label"] for k, v in CARTOON_STYLES.items()}
+    music_files = list_music()
+
+    log_fn(f"[QuickStory] Drafting complete story recipe for: {idea[:80]}...")
+    sys_p = f"""You are a creative showrunner designing a complete AnimLab Story Studio JSON recipe from a user's idea.
+
+AVAILABLE OPTIONS (use exact keys):
+- style: {json.dumps(styles_info)}
+- narrator_voice / hero_voice: {json.dumps(KOKORO_VOICES)}
+- music: {json.dumps(music_files)}
+- target_shots: 10 (~40s), 20 (~1.3 min), or 30 (~2 min)
+- shot_duration: 3.0, 4.0, or 5.0 (4.0 is the sweet spot)
+
+RULES:
+1. STRICTLY HONOR any art style, tone, shot count, voice, or genre hints in the user's idea (e.g. if they say "Cinematic Realistic", pick "cinematic_real"; if they say "Tai Chi / Yoga", pick "zen_tai_chi.wav" and calm voice like "bm_lewis").
+2. Make the story genuinely engaging, vivid, and visual — with clear physical action, momentum, stakes, or humor (not dull!), plus 1-2 short punchy quoted dialogue lines if it's a narrative story.
+3. Write a crisp, unmistakable "hero_desc" (Hero Bible) with distinctive colors/clothing/features so Flux keeps the hero consistent across every wide shot.
+4. Return ONLY valid JSON with these exact keys:
+{{
+  "title": "Catchy Story Title",
+  "style": "classic_2d | storybook_3d | watercolor_anime | cinematic_real",
+  "target_shots": 20,
+  "shot_duration": 4.0,
+  "narrator_voice": "bm_george",
+  "hero_voice": "am_puck",
+  "music": "adventure_fantasy.wav",
+  "hero_desc": "Detailed consistent visual appearance of the hero...",
+  "chapter_text": "Full vivid 150-300 word story or routine script..."
+}}"""
+
+    raw = _llm_chat(sys_p, f"User Story Idea:\n{idea}", temperature=0.72, max_tokens=2200)
+    m = re.search(r"\{.*\}", raw, flags=re.S)
+    if not m:
+        raise RuntimeError(f"QuickStory did not return JSON: {raw[:300]}")
+    recipe = json.loads(m.group(0))
+    story = import_story_json(recipe)
+    log_fn(f"[QuickStory] Created '{story['title']}' ({story['style']}, {story['target_shots']} shots, {story['narrator_voice']}, {story['music']})")
+    if auto_plan:
+        story = plan_story(story, log_fn=log_fn)
+    return story
+
+
 def _llm_chat(system_prompt, user_prompt, temperature=0.65, max_tokens=4000):
     model = "local"
     try:

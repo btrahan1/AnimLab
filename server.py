@@ -227,6 +227,19 @@ class Handler(BaseHTTPRequestHandler):
                 st = story_engine.save_story(body)
                 return self._send_json({"story": st, "stories": story_engine.list_stories()})
 
+            if p == "/api/story/quick_fill":
+                jid = start_job(
+                    "quick_story",
+                    story_engine.quick_fill_story,
+                    body.get("idea", ""),
+                    auto_plan=bool(body.get("auto_plan", False)),
+                )
+                return self._send_json({"jobId": jid})
+
+            if p == "/api/story/import_json":
+                st = story_engine.import_story_json(body)
+                return self._send_json({"story": st, "stories": story_engine.list_stories()})
+
             if p == "/api/story/plan":
                 st = story_engine.load_story(body["storyId"])
                 jid = start_job("story_plan", story_engine.plan_story, st)
