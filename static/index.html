@@ -600,8 +600,13 @@ function renderStoryShots() {
   grid.innerHTML = shots.map(s => {
     const imgSrc = s.frame_file ? `/story_media/${STORY.id}/${s.frame_file}?t=${Date.now()}` : '';
     const isTalk = s.shot_type === 'talking';
+    const playBtn = s.clip_file
+      ? `<button class="btn sm primary" id="playbtn_${s.id}" onclick="toggleShotPlay('${s.id}','${s.clip_file}')">▶ Play</button>`
+      : '';
     return `<div class="shot-card">
-      <img src="${imgSrc}" alt="${s.title}">
+      <div id="media_${s.id}">
+        <img src="${imgSrc}" alt="${s.title}">
+      </div>
       <div class="shot-body">
         <div class="row" style="justify-content:space-between;">
           <strong style="font-size:13px;">${s.idx}. ${s.title}</strong>
@@ -625,12 +630,32 @@ function renderStoryShots() {
           <input type="text" style="font-size:11px;" value="${(s.motion_prompt||'').replace(/"/g,'&quot;')}" onchange="updateShot('${s.id}','motion_prompt',this.value)">
         </div>
         <div class="row" style="justify-content:space-between;">
-          <span class="pill ${s.clip_file ? 'fx' : ''}">${s.clip_file ? '✅ Animated' : 'Pending'}</span>
+          <div class="row">
+            <span class="pill ${s.clip_file ? 'fx' : ''}">${s.clip_file ? '✅ Animated' : 'Pending'}</span>
+            ${playBtn}
+          </div>
           <button class="btn sm" onclick="rerollStoryShot('${s.id}')">🎲 Generate / Re-Roll Frame</button>
         </div>
       </div>
     </div>`;
   }).join('');
+}
+
+function toggleShotPlay(sid, clipFile) {
+  const wrap = document.getElementById(`media_${sid}`);
+  const btn = document.getElementById(`playbtn_${sid}`);
+  if (!wrap || !btn) return;
+  if (wrap.dataset.playing === '1') {
+    const s = (STORY?.shots || []).find(x => x.id === sid);
+    const imgSrc = s?.frame_file ? `/story_media/${STORY.id}/${s.frame_file}?t=${Date.now()}` : '';
+    wrap.innerHTML = `<img src="${imgSrc}" alt="${s?.title || sid}">`;
+    wrap.dataset.playing = '0';
+    btn.textContent = '▶ Play';
+  } else {
+    wrap.innerHTML = `<video controls autoplay loop playsinline style="width:100%; aspect-ratio:16/9; background:#000; display:block;" src="/story_media/${STORY.id}/${clipFile}?t=${Date.now()}"></video>`;
+    wrap.dataset.playing = '1';
+    btn.textContent = '🖼️ Frame';
+  }
 }
 
 function updateReduxLabel() {
