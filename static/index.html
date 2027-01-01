@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AnimLab — Short-Shot AI Animation Studio</title>
+<style>
+  :root {
+    --bg: #0c0f16;
+    --panel: #141925;
+    --panel2: #1b2232;
+    --border: #2a3349;
+    --text: #edf1f8;
+    --muted: #8e9bb6;
+    --accent: #38bdf8;
+    --amber: #f5b041;
+    --ok: #34d399;
+    --err: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden;
+  }
+  aside.workbench {
+    width: 430px; background: var(--panel); border-right: 1px solid var(--border);
+    overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .brand { display: flex; align-items: center; justify-content: space-between; }
+  .brand h1 { margin: 0; font-size: 20px; color: var(--accent); }
+  .brand small { color: var(--muted); font-size: 11px; display: block; }
+  .card {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px;
+  }
+  .card h2 {
+    margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--amber); display: flex; justify-content: space-between; align-items: center;
+  }
+  label { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; background: #0d111a; color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 9px; font-size: 13px; font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  textarea { resize: vertical; line-height: 1.45; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .btn {
+    background: #232c40; color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: linear-gradient(135deg, #38bdf8, #0ea5e9); color: #091018; border: none; }
+  .btn.primary:hover { filter: brightness(1.08); color: #091018; }
+  .btn.amber { background: linear-gradient(135deg, #f5b041, #e67e22); color: #111; border: none; }
+  .btn.sm { padding: 4px 8px; font-size: 11px; }
+  .btn.active { border-color: var(--amber); color: var(--amber); background: #2b2416; }
+
+  .frame-preview {
+    width: 100%; aspect-ratio: 16/9; border-radius: 9px; object-fit: cover;
+    background: #080b10; border: 1px solid var(--border); display: block; margin-bottom: 8px;
+  }
+  .frame-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-top: 8px; }
+  .frame-thumb {
+    width: 72px; height: 42px; object-fit: cover; border-radius: 6px; cursor: pointer;
+    border: 2px solid transparent; flex-shrink: 0; background: #080b10;
+  }
+  .frame-thumb.active { border-color: var(--accent); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .chip {
+    background: #141a28; color: var(--muted); border: 1px solid var(--border);
+    border-radius: 999px; padding: 4px 9px; font-size: 11px; cursor: pointer;
+  }
+  .chip:hover, .chip.active { border-color: var(--accent); color: var(--accent); background: #102436; }
+
+  .chk-row { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin: 8px 0; }
+  .chk-row label { display: flex; align-items: center; gap: 5px; text-transform: none; letter-spacing: 0; color: var(--text); margin: 0; cursor: pointer; }
+
+  main.wall { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  header.topbar {
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 10px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    flex-wrap: wrap;
+  }
+  .status-pill { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
+  .dot.busy { background: var(--accent); animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .wall-scroll { flex: 1; overflow-y: auto; padding: 16px 20px; }
+  .seq-player-wrap {
+    background: var(--panel); border: 1px solid var(--amber); border-radius: 12px;
+    padding: 12px 14px; margin-bottom: 16px; display: none;
+  }
+  .seq-player-wrap.open { display: block; }
+
+  .takes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
+  .take-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .take-card.starred { border-color: var(--amber); }
+  .take-card.in-seq { box-shadow: 0 0 0 2px var(--accent); }
+  .take-card video { width: 100%; aspect-ratio: 16/9; background: #000; display: block; }
+  .take-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .pill {
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+    background: #232c40; color: var(--text); text-transform: uppercase;
+  }
+  .pill.wan14 { background: rgba(56,189,248,0.2); color: var(--accent); }
+  .pill.wan22 { background: rgba(245,176,65,0.2); color: var(--amber); }
+  .pill.fx { background: rgba(52,211,153,0.2); color: var(--ok); }
+  .prompt-txt { font-size: 12px; color: var(--muted); line-height: 1.35; max-height: 48px; overflow: hidden; }
+  .postfx-drawer {
+    background: #101521; border-top: 1px solid var(--border); padding: 10px 12px;
+    display: none; flex-direction: column; gap: 8px;
+  }
+  .postfx-drawer.open { display: flex; }
+
+  /* Mode Switch & Story Studio */
+  .mode-tabs { display: flex; gap: 6px; margin-bottom: 4px; }
+  .mode-tab {
+    flex: 1; padding: 7px 10px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    cursor: pointer; background: var(--panel2); color: var(--muted); border: 1px solid var(--border);
+  }
+  .mode-tab.active { background: var(--accent); color: #091018; border-color: var(--accent); }
+  .view-panel { display: none; }
+  .view-panel.active { display: flex; flex-direction: column; gap: 12px; }
+  .story-shots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+  .shot-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .shot-card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; background: #080b10; display: block; }
+  .shot-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
+  .logbox {
+    background: #090c12; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+    font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #cbd5e1;
+    height: 120px; overflow-y: auto; white-space: pre-wrap; margin-bottom: 14px;
+  }
+</style>
+</head>
+<body>
+
+<aside class="workbench">
+  <div class="brand">
+    <div>
+      <h1>🧪 AnimLab</h1>
+      <small>Shot Playground &amp; Cartoon Story Studio</small>
+    </div>
+    <div class="status-pill"><span class="dot" id="sDot"></span><span id="sText">Ready</span></div>
+  </div>
+
+  <div class="mode-tabs">
+    <button class="mode-tab active" id="tabLab" onclick="switchMode('lab')">🧪 Shot Lab</button>
+    <button class="mode-tab" id="tabStory" onclick="switchMode('story')">📖 Story Studio</button>
+  </div>
+
+  <!-- LAB MODE LEFT PANEL -->
+  <div class="view-panel active" id="labLeft">
+
+  <!-- 1. KEYFRAME STAGE -->
+  <div class="card">
+    <h2>
+      <span>1. Start Keyframe</span>
+      <label class="btn sm" style="margin:0; text-transform:none; letter-spacing:0; color:var(--text);">
+        Upload PNG/JPG <input type="file" accept="image/*" style="display:none;" onchange="uploadFrame(this)">
+      </label>
+    </h2>
+    <img id="curFrameImg" class="frame-preview" src="" alt="Generate or upload a start frame">
+    <div class="grid2" style="margin-bottom:8px;">
+      <div>
+        <label>Cast Actor (from SongStudio)</label>
+        <select id="fActor" onchange="onActorChange()"></select>
+      </div>
+      <div>
+        <label>Redux Lock: <span id="reduxVal">0.00 (Free)</span></label>
+        <input type="range" id="fRedux" min="0" max="0.65" step="0.05" value="0" style="width:100%;" oninput="updateReduxLabel()">
+      </div>
+    </div>
+    <label>Keyframe Scene Prompt</label>
+    <textarea id="fPrompt" rows="3" placeholder="e.g. wide cinematic shot of a young rapper walking down a rain-slick brick street at twilight under warm amber streetlights, back 3/4 view, 35mm film still"></textarea>
+    <div class="row" style="margin-top:8px;">
+      <input type="number" id="fSeed" placeholder="Random seed" style="width:120px;">
+      <button class="btn amber" style="flex:1;" onclick="genFrame()">🎨 Generate Start Frame</button>
+    </div>
+    <div class="frame-strip" id="frameStrip"></div>
+  </div>
+
+  <!-- 2. ANIMATION WORKBENCH -->
+  <div class="card">
+    <h2><span>2. Animation Workbench</span></h2>
+    <div class="grid3" style="margin-bottom:8px;">
+      <div>
+        <label>Engine</label>
+        <select id="aEngine">
+          <option value="wan14">Wan 2.2 14B (Best Motion)</option>
+          <option value="wan22">Wan 2.2 5B (Fast Ambient)</option>
+        </select>
+      </div>
+      <div>
+        <label>Duration</label>
+        <select id="aDur">
+          <option value="2.0">2.0s (Fastest)</option>
+          <option value="3.0" selected>3.0s (Sweet Spot)</option>
+          <option value="4.0">4.0s</option>
+          <option value="5.0">5.0s</option>
+        </select>
+      </div>
+      <div>
+        <label>Seed</label>
+        <input type="number" id="aSeed" placeholder="Random">
+      </div>
+    </div>
+
+    <label>1-Click Camera Verb Presets</label>
+    <div class="chips" id="presetChips"></div>
+
+    <label>Motion Prompt</label>
+    <textarea id="aPrompt" rows="3" placeholder="Describe ONE clean camera or subject motion..."></textarea>
+
+    <div class="chk-row">
+      <label><input type="checkbox" id="aClosedMouth" checked> Closed-Mouth Guard</label>
+      <label><input type="checkbox" id="aStableGeom" checked> No-Morph Guard</label>
+    </div>
+
+    <button class="btn primary" style="width:100%; padding:10px; font-size:14px;" onclick="runAnimate()">🎬 Animate Shot on 5090</button>
+  </div>
+  </div><!-- /labLeft -->
+
+  <!-- STORY STUDIO LEFT PANEL -->
+  <div class="view-panel" id="storyLeft">
+    <div class="card">
+      <h2>
+        <span>Story Projects</span>
+        <button class="btn sm primary" onclick="newStoryPrompt()">+ New Story</button>
+      </h2>
+      <select id="stSelect" onchange="selectStory(this.value)"></select>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>Book Chapter / Story</span>
+        <label class="btn sm" style="margin:0; text-transform:none; letter-spacing:0; color:var(--text);">
+          Load .txt/.md <input type="file" accept=".txt,.md" style="display:none;" onchange="loadChapterFile(this)">
+        </label>
+      </h2>
+      <div class="grid3" style="margin-bottom:8px;">
+        <div><label>Title</label><input type="text" id="stTitle" onchange="syncStory()"></div>
+        <div>
+          <label>Shots</label>
+          <select id="stShots" onchange="syncStory()">
+            <option value="10">10 (~40s)</option>
+            <option value="20">20 (~1.3m)</option>
+            <option value="30">30 (~2m)</option>
+          </select>
+        </div>
+        <div>
+          <label>Shot Len</label>
+          <select id="stShotDur" onchange="syncStory()">
+            <option value="3.0">3.0s</option>
+            <option value="4.0" selected>4.0s</option>
+            <option value="5.0">5.0s</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-bottom:8px;">
+        <label>Art Style</label>
+        <select id="stStyle" onchange="syncStory()"></select>
+      </div>
+      <div style="margin-bottom:8px;">
+        <label>Hero Bible (Consistent Outfit &amp; Look for Wide Shots)</label>
+        <textarea id="stHero" rows="2" onchange="syncStory()"></textarea>
+      </div>
+      <div class="grid2" style="margin-bottom:8px;">
+        <div><label>Narrator Voice</label><select id="stNarrVoice" onchange="syncStory()"></select></div>
+        <div><label>Hero Voice</label><select id="stHeroVoice" onchange="syncStory()"></select></div>
+      </div>
+      <div style="margin-bottom:8px;">
+        <label>Background Music</label>
+        <select id="stMusic" onchange="syncStory()"></select>
+      </div>
+      <label>Paste Story or Book Chapter</label>
+      <textarea id="stChapter" rows="7" placeholder="Paste a short story or book chapter here (e.g. Goldilocks and the Three Bears, or a chapter from your book)..." onchange="syncStory()"></textarea>
+      <div class="row" style="margin-top:8px;">
+        <button class="btn" onclick="saveCurrentStory()">💾 Save</button>
+        <button class="btn amber" style="flex:1;" onclick="planStory()">✨ 1. Plan Storyboard (Qwen)</button>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<main class="wall" id="labRight">
+  <header class="topbar">
+    <div class="row">
+      <strong style="font-size:14px; color:var(--amber);">A/B Take Wall</strong>
+      <button class="btn sm" id="filterStarBtn" onclick="toggleStarFilter()">★ Starred Only</button>
+    </div>
+    <div class="row">
+      <span style="font-size:12px; color:var(--muted);">Mini Sequence (<span id="seqCount">0</span> clips):</span>
+      <select id="seqTrans" style="width:130px; padding:4px 7px; font-size:12px;">
+        <option value="cut">Hard Cut</option>
+        <option value="fade">0.35s Crossfade</option>
+      </select>
+      <button class="btn sm amber" onclick="stitchSeq()">🎞️ Stitch &amp; Play</button>
+      <button class="btn sm" onclick="clearSeq()">Clear</button>
+    </div>
+  </header>
+
+  <div class="wall-scroll">
+    <div class="seq-player-wrap" id="seqPlayerWrap">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <strong style="color:var(--amber); font-size:13px;" id="seqTitle">Mini Sequence</strong>
+        <button class="btn sm" onclick="document.getElementById('seqPlayerWrap').classList.remove('open')">✕ Close</button>
+      </div>
+      <video id="seqVideo" controls loop style="width:100%; max-height:360px; border-radius:8px; background:#000;"></video>
+    </div>
+
+    <div class="takes-grid" id="takesGrid"></div>
+  </div>
+</main>
+
+<!-- STORY STUDIO RIGHT PANEL -->
+<main class="wall" id="storyRight" style="display:none;">
+  <header class="topbar">
+    <strong style="font-size:14px; color:var(--amber);" id="stHeaderTitle">📖 Storyboard &amp; Episode Studio</strong>
+    <div class="row">
+      <button class="btn" onclick="genAllStoryFrames()">🎨 2. Preview All Start Frames</button>
+      <button class="btn primary" onclick="buildStoryEpisode()">🎬 3. Build Animated Episode (Wan 14B + TTS)</button>
+    </div>
+  </header>
+  <div class="wall-scroll">
+    <div class="logbox" id="stLogBox">Paste a story or book chapter on the left, then click "1. Plan Storyboard (Qwen)" → "2. Preview All Start Frames" → "3. Build Animated Episode".</div>
+
+    <div class="seq-player-wrap" id="stVideoWrap">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <strong style="color:var(--amber); font-size:13px;">🎬 Finished Animated Episode</strong>
+      </div>
+      <video id="stVideo" controls style="width:100%; max-height:420px; border-radius:8px; background:#000;"></video>
+    </div>
+
+    <div class="story-shots-grid" id="stShotsGrid"></div>
+  </div>
+</main>
+
+<script>
+let STATE = { cast: [], frames: [], takes: [], camera_presets: {}, postfx_grades: {} };
+let CUR_FRAME = "";
+let CUR_PRESET = "dolly_in";
+let SEQ_IDS = [];
+let STAR_ONLY = false;
+let STORY = null;
+
+function switchMode(mode) {
+  const isLab = mode === 'lab';
+  document.getElementById('tabLab').classList.toggle('active', isLab);
+  document.getElementById('tabStory').classList.toggle('active', !isLab);
+  document.getElementById('labLeft').classList.toggle('active', isLab);
+  document.getElementById('storyLeft').classList.toggle('active', !isLab);
+  document.getElementById('labRight').style.display = isLab ? 'flex' : 'none';
+  document.getElementById('storyRight').style.display = isLab ? 'none' : 'flex';
+}
+
+async function api(url, body=null) {
+  const opts = body ? { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) } : {};
+  const r = await fetch(url, opts);
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || r.statusText);
+  return d;
+}
+
+function setStatus(txt, busy=false) {
+  document.getElementById('sText').textContent = txt;
+  document.getElementById('sDot').className = busy ? 'dot busy' : 'dot';
+}
+
+async function pollJob(jobId) {
+  setStatus('Running...', true);
+  while (true) {
+    await new Promise(r => setTimeout(r, 1500));
+    const j = await api(`/api/jobs/${jobId}`);
+    if (j.logs?.length) {
+      setStatus(j.logs[j.logs.length - 1].slice(11, 58), j.status === 'running');
+      const lb = document.getElementById('stLogBox');
+      if (lb) { lb.textContent = j.logs.join('\n'); lb.scrollTop = lb.scrollHeight; }
+    }
+    if (j.status === 'done') { setStatus('Ready', false); return j.result; }
+    if (j.status === 'error') { setStatus('Error', false); alert(j.error); throw new Error(j.error); }
+  }
+}
+
+async function init() {
+  STATE = await api('/api/state');
+  const fa = document.getElementById('fActor');
+  fa.innerHTML = '<option value="">None (Environment / Free)</option>' +
+    STATE.cast.map(a => `<option value="${a.id}">${a.name} (${a.age}yo ${a.sex})</option>`).join('');
+
+  const chips = document.getElementById('presetChips');
+  chips.innerHTML = Object.entries(STATE.camera_presets).map(([k,v]) =>
+    `<button class="chip ${k===CUR_PRESET?'active':''}" data-k="${k}" onclick="pickPreset('${k}')">${v.label}</button>`
+  ).join('');
+  pickPreset(CUR_PRESET);
+
+  if (STATE.frames.length) selectFrame(STATE.frames[0].file);
+  renderFrames();
+  renderTakes();
+  initStoryStudio();
+}
+
+// ---- STORY STUDIO ----
+async function initStoryStudio() {
+  const stStyle = document.getElementById('stStyle');
+  stStyle.innerHTML = Object.entries(STATE.cartoon_styles || {}).map(([k,v]) => `<option value="${k}">${v.label}</option>`).join('');
+  const vOpts = Object.entries(STATE.kokoro_voices || {}).map(([k,v]) => `<option value="${k}">${v}</option>`).join('');
+  document.getElementById('stNarrVoice').innerHTML = vOpts;
+  document.getElementById('stHeroVoice').innerHTML = vOpts;
+  const mOpts = ['<option value="">None (Silent Music)</option>']
+    .concat((STATE.music_list || []).map(f => `<option value="${f}">${f}</option>`)).join('');
+  document.getElementById('stMusic').innerHTML = mOpts;
+  renderStoryList();
+  if (STATE.stories?.length) {
+    await selectStory(STATE.stories[0].id);
+  } else {
+    const r = await api('/api/story/create', {
+      title: 'Goldilocks and the Three Bears',
+      hero_desc: 'a 9-year-old 2D cartoon girl with bright golden curly hair, blue pinafore dress over white blouse, white socks, and black Mary Jane shoes',
+      chapter_text: 'Once upon a time, little Goldilocks wandered through the sunlit forest and discovered a cozy wooden cottage belonging to three bears. She pushed open the door and found three steaming bowls of porridge on the table. After tasting the biggest and the medium bowl, she ate every spoonful of the little bowl, smiled warmly, and said, "This one is just right!"',
+    });
+    STATE.stories = r.stories;
+    renderStoryList();
+    loadStoryIntoUI(r.story);
+  }
+}
+
+function renderStoryList() {
+  const sel = document.getElementById('stSelect');
+  sel.innerHTML = (STATE.stories || []).map(s =>
+    `<option value="${s.id}">${s.title} (${s.shot_count} shots${s.has_video ? ' 🎬' : ''})</option>`
+  ).join('');
+  if (STORY) sel.value = STORY.id;
+}
+
+async function selectStory(sid) {
+  if (!sid) return;
+  const r = await api(`/api/stories/${sid}`);
+  loadStoryIntoUI(r.story);
+}
+
+async function newStoryPrompt() {
+  const title = prompt('New cartoon episode title:', 'The Magic Lantern');
+  if (!title) return;
+  const r = await api('/api/story/create', { title });
+  STATE.stories = r.stories;
+  loadStoryIntoUI(r.story);
+  renderStoryList();
+}
+
+function loadChapterFile(input) {
+  const f = input.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById('stChapter').value = reader.result;
+    if (!document.getElementById('stTitle').value.trim() || document.getElementById('stTitle').value === 'Untitled Cartoon') {
+      document.getElementById('stTitle').value = f.name.replace(/\.[^.]+$/, '');
+    }
+    syncStory();
+    setStatus(`Loaded ${f.name}`, false);
+  };
+  reader.readAsText(f);
+}
+
+function loadStoryIntoUI(s) {
+  STORY = s;
+  document.getElementById('stTitle').value = s.title || '';
+  document.getElementById('stShots').value = String(s.target_shots || 10);
+  document.getElementById('stShotDur').value = String(s.shot_duration || 4.0);
+  document.getElementById('stStyle').value = s.style || 'classic_2d';
+  document.getElementById('stHero').value = s.hero_desc || '';
+  document.getElementById('stNarrVoice').value = s.narrator_voice || 'bm_george';
+  document.getElementById('stHeroVoice').value = s.hero_voice || 'am_puck';
+  document.getElementById('stMusic').value = s.music || 'adventure_fantasy.wav';
+  document.getElementById('stChapter').value = s.chapter_text || '';
+  document.getElementById('stHeaderTitle').textContent = `📖 ${s.title} (${(s.shots||[]).length} shots)`;
+  const vw = document.getElementById('stVideoWrap');
+  if (s.output_video) {
+    document.getElementById('stVideo').src = `/story_media/${s.id}/${s.output_video}?t=${Date.now()}`;
+    vw.classList.add('open');
+  } else {
+    vw.classList.remove('open');
+  }
+  renderStoryShots();
+}
+
+function syncStory() {
+  if (!STORY) return;
+  STORY.title = document.getElementById('stTitle').value;
+  STORY.target_shots = Number(document.getElementById('stShots').value) || 10;
+  STORY.shot_duration = Number(document.getElementById('stShotDur').value) || 4.0;
+  STORY.style = document.getElementById('stStyle').value;
+  STORY.hero_desc = document.getElementById('stHero').value;
+  STORY.narrator_voice = document.getElementById('stNarrVoice').value;
+  STORY.hero_voice = document.getElementById('stHeroVoice').value;
+  STORY.music = document.getElementById('stMusic').value;
+  STORY.chapter_text = document.getElementById('stChapter').value;
+}
+
+async function saveCurrentStory() {
+  if (!STORY) return;
+  syncStory();
+  const r = await api('/api/story/save', STORY);
+  STORY = r.story;
+  STATE.stories = r.stories;
+  renderStoryList();
+  setStatus('Story saved', false);
+}
+
+async function planStory() {
+  await saveCurrentStory();
+  const r = await api('/api/story/plan', { storyId: STORY.id });
+  const res = await pollJob(r.jobId);
+  if (res) loadStoryIntoUI(res);
+}
+
+async function genAllStoryFrames() {
+  await saveCurrentStory();
+  const r = await api('/api/story/gen_frames', { storyId: STORY.id });
+  const res = await pollJob(r.jobId);
+  if (res) loadStoryIntoUI(res);
+}
+
+async function rerollStoryShot(sid) {
+  const s = (STORY.shots || []).find(x => x.id === sid);
+  if (!s) return;
+  const r = await api('/api/story/reroll_frame', {
+    storyId: STORY.id, shotId: sid,
+    frame_prompt: s.frame_prompt, motion_prompt: s.motion_prompt,
+    narration: s.narration, dialogue: s.dialogue, shot_type: s.shot_type,
+  });
+  const res = await pollJob(r.jobId);
+  if (res) loadStoryIntoUI(res);
+}
+
+async function buildStoryEpisode() {
+  await saveCurrentStory();
+  const r = await api('/api/story/build', { storyId: STORY.id });
+  const res = await pollJob(r.jobId);
+  if (res) {
+    loadStoryIntoUI(res);
+    STATE = await api('/api/state');
+    renderStoryList();
+  }
+}
+
+function updateShot(sid, field, val) {
+  const s = (STORY?.shots || []).find(x => x.id === sid);
+  if (s) s[field] = val;
+}
+
+function renderStoryShots() {
+  const grid = document.getElementById('stShotsGrid');
+  const shots = STORY?.shots || [];
+  if (!shots.length) {
+    grid.innerHTML = '<div style="color:var(--muted); font-size:13px;">No storyboard yet. Paste a story or chapter on the left and click "1. Plan Storyboard (Qwen)"!</div>';
+    return;
+  }
+  grid.innerHTML = shots.map(s => {
+    const imgSrc = s.frame_file ? `/story_media/${STORY.id}/${s.frame_file}?t=${Date.now()}` : '';
+    const isTalk = s.shot_type === 'talking';
+    return `<div class="shot-card">
+      <img src="${imgSrc}" alt="${s.title}">
+      <div class="shot-body">
+        <div class="row" style="justify-content:space-between;">
+          <strong style="font-size:13px;">${s.idx}. ${s.title}</strong>
+          <select style="width:110px; padding:3px 6px; font-size:11px;" onchange="updateShot('${s.id}','shot_type',this.value)">
+            <option value="action" ${!isTalk?'selected':''}>🎬 Action (14B)</option>
+            <option value="talking" ${isTalk?'selected':''}>💬 Talking</option>
+          </select>
+        </div>
+        <div>
+          <label>Narrator / Dialogue</label>
+          <input type="text" value="${((isTalk ? s.dialogue : s.narration) || '').replace(/"/g,'&quot;')}"
+            placeholder="${isTalk ? 'Spoken character line...' : 'Optional narrator line...'}"
+            onchange="updateShot('${s.id}','${isTalk ? 'dialogue' : 'narration'}',this.value)">
+        </div>
+        <div>
+          <label>Start Frame Prompt (Flux)</label>
+          <textarea rows="3" style="font-size:11px;" onchange="updateShot('${s.id}','frame_prompt',this.value)">${s.frame_prompt || ''}</textarea>
+        </div>
+        <div>
+          <label>Motion Verb (Wan 2.2 14B)</label>
+          <input type="text" style="font-size:11px;" value="${(s.motion_prompt||'').replace(/"/g,'&quot;')}" onchange="updateShot('${s.id}','motion_prompt',this.value)">
+        </div>
+        <div class="row" style="justify-content:space-between;">
+          <span class="pill ${s.clip_file ? 'fx' : ''}">${s.clip_file ? '✅ Animated' : 'Pending'}</span>
+          <button class="btn sm" onclick="rerollStoryShot('${s.id}')">🎲 Generate / Re-Roll Frame</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateReduxLabel() {
+  const v = Number(document.getElementById('fRedux').value);
+  document.getElementById('reduxVal').textContent = v <= 0.01 ? '0.00 (Free)' : v.toFixed(2);
+}
+
+function onActorChange() {
+  const aid = document.getElementById('fActor').value;
+  if (!aid) return;
+  const a = STATE.cast.find(x => x.id === aid);
+  if (a && !document.getElementById('fPrompt').value.trim()) {
+    document.getElementById('fPrompt').value =
+      `cinematic medium-wide shot of ${a.age}-year-old ${a.sex} with ${a.hair} and ${a.eyes}, wearing ${a.outfit}, standing in golden hour outdoor light, 35mm film still`;
+  }
+}
+
+function pickPreset(k) {
+  CUR_PRESET = k;
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.k === k));
+  if (STATE.camera_presets[k]) document.getElementById('aPrompt').value = STATE.camera_presets[k].prompt;
+}
+
+function selectFrame(fname) {
+  CUR_FRAME = fname;
+  document.getElementById('curFrameImg').src = fname ? `/frames/${fname}` : '';
+  const f = STATE.frames.find(x => x.file === fname);
+  if (f && f.prompt && f.prompt !== 'Uploaded Frame') document.getElementById('fPrompt').value = f.prompt;
+  renderFrames();
+}
+
+function renderFrames() {
+  document.getElementById('frameStrip').innerHTML = STATE.frames.map(f =>
+    `<img class="frame-thumb ${f.file===CUR_FRAME?'active':''}" src="/frames/${f.file}" title="${f.file}" onclick="selectFrame('${f.file}')">`
+  ).join('');
+}
+
+async function genFrame() {
+  const prompt = document.getElementById('fPrompt').value.trim();
+  if (!prompt) return alert('Enter a keyframe prompt first!');
+  const r = await api('/api/frame/generate', {
+    prompt,
+    actor_id: document.getElementById('fActor').value,
+    ref_strength: Number(document.getElementById('fRedux').value),
+    seed: document.getElementById('fSeed').value ? Number(document.getElementById('fSeed').value) : null,
+  });
+  const item = await pollJob(r.jobId);
+  STATE = await api('/api/state');
+  selectFrame(item.file);
+}
+
+async function uploadFrame(input) {
+  const f = input.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const r = await api('/api/frame/upload', { dataUrl: reader.result, label: f.name });
+    STATE.frames = r.frames;
+    selectFrame(r.frame.file);
+  };
+  reader.readAsDataURL(f);
+}
+
+async function runAnimate() {
+  if (!CUR_FRAME) return alert('Generate or upload a Start Keyframe first!');
+  const r = await api('/api/animate', {
+    frame_file: CUR_FRAME,
+    motion_prompt: document.getElementById('aPrompt').value.trim(),
+    engine: document.getElementById('aEngine').value,
+    duration_sec: Number(document.getElementById('aDur').value),
+    seed: document.getElementById('aSeed').value ? Number(document.getElementById('aSeed').value) : null,
+    closed_mouth: document.getElementById('aClosedMouth').checked,
+    stable_geom: document.getElementById('aStableGeom').checked,
+    preset: CUR_PRESET,
+  });
+  await pollJob(r.jobId);
+  STATE = await api('/api/state');
+  renderTakes();
+}
+
+function cloneRecipe(tid) {
+  const t = STATE.takes.find(x => x.id === tid);
+  if (!t) return;
+  selectFrame(t.frame_file);
+  document.getElementById('aEngine').value = t.engine || 'wan14';
+  document.getElementById('aDur').value = String(t.duration_req || 3.0);
+  document.getElementById('aSeed').value = t.seed || '';
+  document.getElementById('aPrompt').value = t.motion_prompt || '';
+  document.getElementById('aClosedMouth').checked = !!t.closed_mouth;
+  document.getElementById('aStableGeom').checked = !!t.stable_geom;
+  setStatus(`Cloned recipe from ${t.id}`, false);
+}
+
+function togglePostFX(tid) {
+  const el = document.getElementById(`fx_${tid}`);
+  if (el) el.classList.toggle('open');
+}
+
+async function runPostFX(tid) {
+  setStatus('Applying 1s FFmpeg Post-FX...', true);
+  try {
+    const r = await api('/api/postfx', {
+      take_id: tid,
+      camera_fx: document.getElementById(`fxcam_${tid}`).value,
+      speed: Number(document.getElementById(`fxspd_${tid}`).value),
+      grade: document.getElementById(`fxgrd_${tid}`).value,
+    });
+    STATE.takes = r.takes;
+    renderTakes();
+    setStatus('Post-FX clip created!', false);
+  } catch (e) {
+    setStatus('Error', false);
+    alert(e.message);
+  }
+}
+
+async function toggleStar(tid) {
+  const r = await api('/api/take/star', { take_id: tid });
+  STATE.takes = r.takes;
+  renderTakes();
+}
+
+async function deleteTake(tid) {
+  if (!confirm('Delete this take?')) return;
+  SEQ_IDS = SEQ_IDS.filter(x => x !== tid);
+  const r = await api('/api/take/delete', { take_id: tid });
+  STATE.takes = r.takes;
+  document.getElementById('seqCount').textContent = SEQ_IDS.length;
+  renderTakes();
+}
+
+function toggleSeq(tid) {
+  const idx = SEQ_IDS.indexOf(tid);
+  if (idx >= 0) SEQ_IDS.splice(idx, 1);
+  else SEQ_IDS.push(tid);
+  document.getElementById('seqCount').textContent = SEQ_IDS.length;
+  renderTakes();
+}
+
+function clearSeq() {
+  SEQ_IDS = [];
+  document.getElementById('seqCount').textContent = '0';
+  renderTakes();
+}
+
+function toggleStarFilter() {
+  STAR_ONLY = !STAR_ONLY;
+  document.getElementById('filterStarBtn').classList.toggle('active', STAR_ONLY);
+  renderTakes();
+}
+
+async function stitchSeq() {
+  if (SEQ_IDS.length < 2) return alert('Click "+ Seq" on at least 2 clips to stitch a mini sequence!');
+  setStatus('Stitching mini sequence...', true);
+  try {
+    const r = await api('/api/sequence', {
+      take_ids: SEQ_IDS,
+      transition: document.getElementById('seqTrans').value,
+    });
+    const wrap = document.getElementById('seqPlayerWrap');
+    const vid = document.getElementById('seqVideo');
+    document.getElementById('seqTitle').textContent = `Mini Sequence (${r.clips} clips · ${r.duration}s)`;
+    vid.src = `/sequences/${r.file}?t=${Date.now()}`;
+    wrap.classList.add('open');
+    vid.play();
+    setStatus('Sequence ready!', false);
+  } catch (e) {
+    setStatus('Error', false);
+    alert(e.message);
+  }
+}
+
+function renderTakes() {
+  const grid = document.getElementById('takesGrid');
+  let list = STATE.takes || [];
+  if (STAR_ONLY) list = list.filter(t => t.starred);
+  if (!list.length) {
+    grid.innerHTML = '<div style="color:var(--muted); font-size:13px;">No animated takes yet. Generate a start frame on the left and click "Animate Shot on 5090"!</div>';
+    return;
+  }
+  const gradeOpts = Object.entries(STATE.postfx_grades || {}).map(([k,v]) => `<option value="${k}">${v}</option>`).join('');
+  grid.innerHTML = list.map(t => {
+    const seqIdx = SEQ_IDS.indexOf(t.id);
+    const fxPill = t.postfx ? `<span class="pill fx">FX: ${t.postfx.camera_fx} · ${t.postfx.speed}x · ${t.postfx.grade}</span>` : '';
+    return `<div class="take-card ${t.starred?'starred':''} ${seqIdx>=0?'in-seq':''}">
+      <video controls loop muted playsinline src="/takes/${t.file}"></video>
+      <div class="take-body">
+        <div class="pills">
+          <span class="pill ${t.engine}">${t.engine.toUpperCase()}</span>
+          <span class="pill">${t.duration}s</span>
+          <span class="pill">seed ${t.seed}</span>
+          ${t.render_sec ? `<span class="pill">${t.render_sec}s render</span>` : ''}
+          ${fxPill}
+        </div>
+        <div class="prompt-txt" title="${(t.motion_prompt||'').replace(/"/g,'&quot;')}">${t.motion_prompt || ''}</div>
+        <div class="row" style="justify-content:space-between; flex-wrap:wrap;">
+          <div class="row">
+            <button class="btn sm ${t.starred?'active':''}" onclick="toggleStar('${t.id}')">${t.starred?'★':'☆'}</button>
+            <button class="btn sm ${seqIdx>=0?'active':''}" onclick="toggleSeq('${t.id}')">${seqIdx>=0 ? `#${seqIdx+1} Seq` : '+ Seq'}</button>
+            <button class="btn sm" onclick="cloneRecipe('${t.id}')">🧬 Clone</button>
+            <button class="btn sm" onclick="togglePostFX('${t.id}')">✨ Post-FX</button>
+          </div>
+          <button class="btn sm" style="color:var(--err);" onclick="deleteTake('${t.id}')">🗑️</button>
+        </div>
+      </div>
+      <div class="postfx-drawer" id="fx_${t.id}">
+        <div class="grid3">
+          <div>
+            <label>Camera FX</label>
+            <select id="fxcam_${t.id}">
+              <option value="none">None</option>
+              <option value="push_in">Slow Push-In</option>
+              <option value="pull_out">Slow Pull-Out</option>
+              <option value="handheld">Handheld Drift</option>
+              <option value="pan_right">Slow Pan Right</option>
+            </select>
+          </div>
+          <div>
+            <label>Speed</label>
+            <select id="fxspd_${t.id}">
+              <option value="0.75">0.75x Slow-Mo</option>
+              <option value="1.0" selected>1.0x Normal</option>
+              <option value="1.15">1.15x Snappy</option>
+              <option value="1.25">1.25x Fast</option>
+              <option value="1.35">1.35x Action</option>
+            </select>
+          </div>
+          <div>
+            <label>Color Grade</label>
+            <select id="fxgrd_${t.id}">${gradeOpts}</select>
+          </div>
+        </div>
+        <button class="btn sm primary" onclick="runPostFX('${t.id}')">⚡ Apply 1-Second Post-FX Copy</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+init();
+</script>
+</body>
+</html>

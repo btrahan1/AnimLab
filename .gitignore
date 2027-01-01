@@ -1,0 +1,13 @@
+# Generated animation media & story episodes
+frames/
+takes/
+sequences/
+stories/
+
+# Python cache & logs
+__pycache__/
+*.pyc
+*.pyo
+*.log
+.DS_Store
+Thumbs.db
