@@ -60,14 +60,22 @@ CARTOON_STYLES = {
 }
 
 KOKORO_VOICES = {
+    "bm_lewis": "Lewis (Warm Wise British Male — Zen/Master)",
     "bm_george": "George (Warm British Narrator)",
-    "bf_emma": "Emma (Warm British Female Narrator)",
-    "af_heart": "Heart (Warm American Female)",
-    "af_bella": "Bella (Bright Young Female)",
-    "am_puck": "Puck (Playful Young Boy / Male)",
+    "bm_daniel": "Daniel (Calm Dignified British Male)",
+    "bm_fable": "Fable (Storybook British Male)",
+    "am_onyx": "Onyx (Deep Serene American Male)",
+    "am_echo": "Echo (Soft Peaceful American Male)",
     "am_adam": "Adam (Deep American Male)",
     "am_michael": "Michael (Friendly Male)",
+    "am_puck": "Puck (Playful Young Boy / Male)",
+    "am_santa": "Santa (Deep Warm Grandfather Male)",
+    "bf_emma": "Emma (Warm British Female Narrator)",
     "bf_isabella": "Isabella (Gentle Storybook Female)",
+    "af_heart": "Heart (Warm American Female)",
+    "af_bella": "Bella (Bright Young Female)",
+    "af_nova": "Nova (Clear Modern Female)",
+    "af_sky": "Sky (Soft Airy Female)",
 }
 
 
