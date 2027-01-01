@@ -23,9 +23,9 @@ JOBS = {}
 JOBS_LOCK = threading.Lock()
 
 
-def start_job(kind, fn, *args, **kwargs):
+def start_job(kind, fn, *args, supports_progress=False, **kwargs):
     jid = f"{kind}_{int(time.time()*1000) % 1000000}"
-    job = {"id": jid, "kind": kind, "status": "running", "logs": [], "result": None, "error": None}
+    job = {"id": jid, "kind": kind, "status": "running", "logs": [], "progress": None, "result": None, "error": None}
 
     def log_fn(msg):
         line = f"[{time.strftime('%H:%M:%S')}] {msg}"
@@ -35,9 +35,16 @@ def start_job(kind, fn, *args, **kwargs):
             if len(job["logs"]) > 200:
                 job["logs"] = job["logs"][-200:]
 
+    def progress_fn(done, total, label="", eta_sec=0):
+        with JOBS_LOCK:
+            job["progress"] = {"done": done, "total": total, "label": label, "eta_sec": round(float(eta_sec), 1)}
+
     def runner():
         try:
-            res = fn(*args, log_fn=log_fn, **kwargs)
+            if supports_progress:
+                res = fn(*args, log_fn=log_fn, progress_fn=progress_fn, **kwargs)
+            else:
+                res = fn(*args, log_fn=log_fn, **kwargs)
             with JOBS_LOCK:
                 job["status"] = "done"
                 job["result"] = res
@@ -227,7 +234,7 @@ class Handler(BaseHTTPRequestHandler):
 
             if p == "/api/story/gen_frames":
                 st = story_engine.load_story(body["storyId"])
-                jid = start_job("story_frames", story_engine.gen_all_frames, st)
+                jid = start_job("story_frames", story_engine.gen_all_frames, st, supports_progress=True)
                 return self._send_json({"jobId": jid})
 
             if p == "/api/story/reroll_frame":
@@ -246,7 +253,7 @@ class Handler(BaseHTTPRequestHandler):
 
             if p == "/api/story/build":
                 st = story_engine.load_story(body["storyId"])
-                jid = start_job("story_build", story_engine.build_episode, st)
+                jid = start_job("story_build", story_engine.build_episode, st, supports_progress=True)
                 return self._send_json({"jobId": jid})
 
             return self._send_json({"error": "Unknown endpoint"}, 404)

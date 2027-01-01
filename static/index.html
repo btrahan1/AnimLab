@@ -142,6 +142,13 @@
     font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #cbd5e1;
     height: 120px; overflow-y: auto; white-space: pre-wrap; margin-bottom: 14px;
   }
+  .prog-wrap {
+    display: none; background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 10px;
+  }
+  .prog-wrap.open { display: block; }
+  .prog-bar-bg { width: 100%; height: 10px; background: #0c1018; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .prog-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--amber)); transition: width 0.4s ease; }
 </style>
 </head>
 <body>
@@ -334,6 +341,13 @@
     </div>
   </header>
   <div class="wall-scroll">
+    <div class="prog-wrap" id="stProgWrap">
+      <div class="row" style="justify-content:space-between; font-size:12px;">
+        <strong id="stProgLabel" style="color:var(--accent);">Building...</strong>
+        <span id="stProgEta" style="color:var(--amber); font-weight:600;"></span>
+      </div>
+      <div class="prog-bar-bg"><div class="prog-bar-fill" id="stProgFill"></div></div>
+    </div>
     <div class="logbox" id="stLogBox">Paste a story or book chapter on the left, then click "1. Plan Storyboard (Qwen)" → "2. Preview All Start Frames" → "3. Build Animated Episode".</div>
 
     <div class="seq-player-wrap" id="stVideoWrap">
@@ -378,6 +392,13 @@ function setStatus(txt, busy=false) {
   document.getElementById('sDot').className = busy ? 'dot busy' : 'dot';
 }
 
+function fmtEta(sec) {
+  sec = Math.max(0, Math.round(sec || 0));
+  if (sec === 0) return 'Done';
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m > 0 ? `~${m}m ${s}s left` : `~${s}s left`;
+}
+
 async function pollJob(jobId) {
   setStatus('Running...', true);
   while (true) {
@@ -387,6 +408,14 @@ async function pollJob(jobId) {
       setStatus(j.logs[j.logs.length - 1].slice(11, 58), j.status === 'running');
       const lb = document.getElementById('stLogBox');
       if (lb) { lb.textContent = j.logs.join('\n'); lb.scrollTop = lb.scrollHeight; }
+    }
+    if (j.progress && j.progress.total > 0) {
+      const pw = document.getElementById('stProgWrap');
+      pw.classList.add('open');
+      const pct = Math.min(100, Math.round((j.progress.done / j.progress.total) * 100));
+      document.getElementById('stProgLabel').textContent = `${j.progress.label} (${pct}%)`;
+      document.getElementById('stProgEta').textContent = fmtEta(j.progress.eta_sec);
+      document.getElementById('stProgFill').style.width = `${pct}%`;
     }
     if (j.status === 'done') { setStatus('Ready', false); return j.result; }
     if (j.status === 'error') { setStatus('Error', false); alert(j.error); throw new Error(j.error); }

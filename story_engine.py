@@ -278,9 +278,19 @@ def gen_shot_frame(story, shot_id, force=False, log_fn=print):
     return save_story(story)
 
 
-def gen_all_frames(story, log_fn=print):
-    for s in story.get("shots", []):
+def gen_all_frames(story, log_fn=print, progress_fn=None):
+    shots = story.get("shots", [])
+    total = max(1, len(shots))
+    t0 = time.time()
+    done = 0
+    for idx, s in enumerate(shots, 1):
+        if progress_fn:
+            eta = ((time.time() - t0) / done * (total - done)) if done > 0 else (total - idx + 1) * 10
+            progress_fn(done, total, f"Frame {idx}/{total}: {s['title']}", eta)
         story = gen_shot_frame(story, s["id"], force=False, log_fn=log_fn)
+        done += 1
+    if progress_fn:
+        progress_fn(total, total, "All start frames ready!", 0)
     log_fn("[Storyboard] All start frames ready for inspection!")
     return story
 
@@ -516,7 +526,7 @@ def _render_cartoon_lipsync(frame_png, wav_path, out_mp4):
     return dur
 
 
-def build_episode(story, log_fn=print):
+def build_episode(story, log_fn=print, progress_fn=None):
     sdir = story_dir(story["id"])
     os.makedirs(sdir, exist_ok=True)
     shots = story.get("shots") or []
@@ -533,14 +543,27 @@ def build_episode(story, log_fn=print):
 
     # 2. Generate per-shot clips + audio tracks
     shot_clips = []
-    audio_events = []  # (start_sec, wav_path, vol)
+    audio_events = []  # (start_sec, wav_path, vol, end_sec)
     cursor = 0.0
+    total = len(shots)
+    rendered_times = []
 
-    for s in shots:
+    for idx, s in enumerate(shots, 1):
         sid = s["id"]
         frame_p = os.path.join(sdir, s["frame_file"])
         clip_name = f"{sid}_clip.mp4"
         clip_p = os.path.join(sdir, clip_name)
+
+        if progress_fn:
+            # Estimate ETA from rolling average of non-cached shots
+            remaining_uncached = sum(
+                1 for rem in shots[idx - 1:]
+                if not (os.path.isfile(os.path.join(sdir, f"{rem['id']}_clip.mp4"))
+                        and os.path.getsize(os.path.join(sdir, f"{rem['id']}_clip.mp4")) > 60_000)
+            )
+            avg_s = (sum(rendered_times) / len(rendered_times)) if rendered_times else 92.0
+            eta = remaining_uncached * avg_s
+            progress_fn(idx - 1, total, f"Shot {idx}/{total}: {s['title']}", eta)
 
         # Generate TTS if narration or dialogue present
         shot_wav = None
@@ -555,7 +578,10 @@ def build_episode(story, log_fn=print):
             log_fn(f"[TTS] {sid} narration ({tts_dur:.2f}s): {s['narration'][:40]}")
 
         # Animate shot (cached if already rendered!)
+        shot_t0 = time.time()
+        did_render = False
         if not (os.path.isfile(clip_p) and os.path.getsize(clip_p) > 60_000):
+            did_render = True
             if s["shot_type"] == "talking" and shot_wav:
                 use_sonic = story.get("style") in ("storybook_3d", "cinematic_real")
                 if use_sonic:
@@ -564,8 +590,39 @@ def build_episode(story, log_fn=print):
                         _render_sonic_lipsync(frame_p, shot_wav, clip_p, prefix=f"al_{story['id']}_{sid}",
                                               seed=int(s.get("anim_seed") or 2027), log_fn=log_fn)
                     except Exception as e:
-                        log_fn(f"[Sonic] Fallback to cartoon lip-sync on {sid} ({e})")
-                        _render_cartoon_lipsync(frame_p, shot_wav, clip_p)
+                        # Native 3D/realistic Wan 2.2 14B talking fallback (never slap a flat 2D mouth on 3D!)
+                        log_fn(f"[Sonic] Non-human/skipped face on {sid} -> using native 3D Wan14 talking animation")
+                        os.makedirs(engine.QMS_CACHE, exist_ok=True)
+                        cname = f"al_st_{story['id']}_{sid}.png"
+                        shutil.copyfile(frame_p, os.path.join(engine.QMS_CACHE, cname))
+                        talk_mp = (
+                            f"{s['motion_prompt']}, character speaking cheerfully with expressive face, "
+                            "mouth moving naturally as they talk, gentle head nod and eye blink, "
+                            "consistent anatomy, stable scene geometry, smooth cinematic animation"
+                        )
+                        req_dur = min(5.0, max(3.0, tts_dur))
+                        r = engine.http_json(engine.QMS + "/api/comfy/animate", {
+                            "imageUrl": f"/cache/comfy/{cname}",
+                            "prompt": talk_mp, "durationSec": req_dur,
+                            "width": 768, "height": 448,
+                            "seed": int(s.get("anim_seed") or 8001), "engine": "wan14",
+                        }, timeout=720)
+                        furls = r.get("frameUrls")
+                        if not furls:
+                            raise RuntimeError(f"Wan14 talking fallback failed on {sid}: {r}")
+                        fdir = os.path.join(sdir, f"_fr_{sid}")
+                        os.makedirs(fdir, exist_ok=True)
+                        for i, u in enumerate(furls, 1):
+                            engine.download(engine.QMS + u, os.path.join(fdir, f"{i:04d}.png"))
+                        fps = r.get("fps") or 16
+                        vf = "scale=768:448:force_original_aspect_ratio=decrease,pad=768:448:(ow-iw)/2:(oh-ih)/2,setsar=1"
+                        engine.run_ffmpeg([
+                            "-y", "-framerate", str(fps), "-start_number", "1",
+                            "-i", os.path.join(fdir, "%04d.png").replace("\\", "/"),
+                            "-vf", f"fps=25,{vf}",
+                            "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", clip_p
+                        ])
+                        shutil.rmtree(fdir, ignore_errors=True)
                 else:
                     log_fn(f"[LipSync] Rendering {sid} cartoon lip-sync ({tts_dur:.2f}s)...")
                     _render_cartoon_lipsync(frame_p, shot_wav, clip_p)
@@ -606,6 +663,9 @@ def build_episode(story, log_fn=print):
                 shutil.rmtree(fdir, ignore_errors=True)
         else:
             log_fn(f"[Cache] {clip_name} already rendered")
+
+        if did_render:
+            rendered_times.append(time.time() - shot_t0)
 
         s["clip_file"] = clip_name
         cdur = engine.probe_dur(clip_p)
@@ -683,5 +743,7 @@ def build_episode(story, log_fn=print):
         "-t", f"{total_dur:.2f}", "-movflags", "+faststart", out_ep
     ])
     story["output_video"] = "episode.mp4"
+    if progress_fn:
+        progress_fn(total, total, f"Episode complete ({total_dur:.1f}s)!", 0)
     log_fn(f"[Episode] COMPLETE! {total_dur:.1f}s -> episode.mp4")
     return save_story(story)
