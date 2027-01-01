@@ -3,6 +3,7 @@ frames/
 takes/
 sequences/
 stories/
+voice_auditions/
 
 # Python cache & logs
 __pycache__/
