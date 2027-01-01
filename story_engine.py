@@ -173,7 +173,7 @@ def import_story_json(data):
     if style not in valid_styles:
         style = "storybook_3d"
     nv = data.get("narrator_voice", "bm_george")
-    if nv not in valid_voices:
+    if nv != "none" and nv not in valid_voices:
         nv = "bm_george"
     hv = data.get("hero_voice", "am_puck")
     if hv not in valid_voices:
@@ -212,13 +212,14 @@ def quick_fill_story(idea, auto_plan=False, log_fn=print):
 
 AVAILABLE OPTIONS (use exact keys):
 - style: {json.dumps(styles_info)}
-- narrator_voice / hero_voice: {json.dumps(KOKORO_VOICES)}
+- narrator_voice: "none" (use when the user wants NO narration / pure visuals + music) OR one of {json.dumps(KOKORO_VOICES)}
+- hero_voice: {json.dumps(KOKORO_VOICES)}
 - music: {json.dumps(music_files)}
 - target_shots: 10 (~40s), 20 (~1.3 min), or 30 (~2 min)
 - shot_duration: 3.0, 4.0, or 5.0 (4.0 is the sweet spot)
 
 RULES:
-1. STRICTLY HONOR any art style, tone, shot count, voice, or genre hints in the user's idea (e.g. if they say "Cinematic Realistic", pick "cinematic_real"; if they say "Tai Chi / Yoga", pick "zen_tai_chi.wav" and calm voice like "bm_lewis").
+1. STRICTLY HONOR any art style, tone, shot count, voice, or genre hints in the user's idea (e.g. if they say "no narration" or "silent", set "narrator_voice": "none"; if they say "Cinematic Realistic", pick "cinematic_real"; if they say "Tai Chi / Yoga", pick "zen_tai_chi.wav" and calm voice like "bm_lewis").
 2. Make the story genuinely engaging, vivid, and visual — with clear physical action, momentum, stakes, or humor (not dull!), plus 1-2 short punchy quoted dialogue lines if it's a narrative story.
 3. Write a crisp, unmistakable "hero_desc" (Hero Bible) with distinctive colors/clothing/features so Flux keeps the hero consistent across every wide shot.
 4. Return ONLY valid JSON with these exact keys:
@@ -279,6 +280,12 @@ def plan_story(story, log_fn=print):
         raise ValueError("Paste a story or book chapter first!")
 
     log_fn(f"[Showrunner] Breaking chapter into {n_shots} animated shots via Qwen...")
+    no_narr = (story.get("narrator_voice") == "none")
+    narr_rule = (
+        '5. Narration: STRICTLY NO NARRATION! Set "narration": "" (empty string) on EVERY single shot — tell the entire piece purely through visual motion and music.'
+        if no_narr else
+        '5. Narration: Keep narration crisp and storybook-warm (8-16 words max per narrated shot so it fits cleanly in 3-5 seconds; leave narration empty "" on some shots to let the visuals breathe!).'
+    )
     sys_p = f"""You are an acclaimed animation director adapting a short story or book chapter into a {n_shots}-shot animated short film (each shot is ~3 seconds of Wan 2.2 14B real character-in-action animation).
 
 CRITICAL DIRECTING RULES:
@@ -289,7 +296,7 @@ CRITICAL DIRECTING RULES:
    - When only 1 person is in the scene, explicitly include "one single character alone in the scene, solo, no duplicate people" so Flux never draws twins!
    - The exact art style: "{style_tags}"
 4. EVERY motion_prompt MUST describe ONE clear physical action matching what is visible in frame_prompt (e.g. "walks steadily across the shallow stream splashing water", "pushes open the wooden door and steps inside").
-5. Narration: Keep narration crisp and storybook-warm (8-16 words max per narrated shot so it fits cleanly in 3-5 seconds; leave narration empty "" on some shots to let the visuals breathe!).
+{narr_rule}
 6. Dialogue: Put short quoted character lines in "dialogue" (ONLY on "talking" shots, or short voiceover lines).
 
 Return ONLY a valid JSON array of exactly {n_shots} shot objects:
@@ -665,7 +672,7 @@ def build_episode(story, log_fn=print, progress_fn=None):
             shot_wav = os.path.join(sdir, f"{sid}_dial.wav")
             tts_dur = _kokoro_tts(s["dialogue"], hero_voice, shot_wav, speed=1.02, boy_pitch=is_boy)
             log_fn(f"[TTS] {sid} dialogue ({tts_dur:.2f}s): {s['dialogue'][:40]}")
-        elif s.get("narration"):
+        elif narr_voice != "none" and s.get("narration"):
             shot_wav = os.path.join(sdir, f"{sid}_narr.wav")
             tts_dur = _kokoro_tts(s["narration"], narr_voice, shot_wav, speed=1.03, boy_pitch=False)
             log_fn(f"[TTS] {sid} narration ({tts_dur:.2f}s): {s['narration'][:40]}")

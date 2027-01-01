@@ -506,7 +506,7 @@ async function initStoryStudio() {
   const stStyle = document.getElementById('stStyle');
   stStyle.innerHTML = Object.entries(STATE.cartoon_styles || {}).map(([k,v]) => `<option value="${k}">${v.label}</option>`).join('');
   const vOpts = Object.entries(STATE.kokoro_voices || {}).map(([k,v]) => `<option value="${k}">${v}</option>`).join('');
-  document.getElementById('stNarrVoice').innerHTML = vOpts;
+  document.getElementById('stNarrVoice').innerHTML = '<option value="none">None (No Narration — Visuals + Music)</option>' + vOpts;
   document.getElementById('stHeroVoice').innerHTML = vOpts;
   const mOpts = ['<option value="">None (Silent Music)</option>']
     .concat((STATE.music_list || []).map(f => `<option value="${f}">${f}</option>`)).join('');
