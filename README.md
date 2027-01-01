@@ -1,19 +1,8 @@
-# AnimLab — Short-Shot AI Animation Playground & Cartoon Story Studio
+# AnimLab — Local AI Animation Playground & Cartoon Story Studio
 
-**100% local AI animation studio** running on an EVO-X2 + RTX 5090 — combines a fast **1-Shot Animation Lab** with a full **Book-Chapter-to-Cartoon Story Studio** capable of producing 2-minute (30-shot) narrated & voiced animated episodes in ~45 minutes.
+**100% local, zero-cloud-cost AI animation studio** running on a dual-machine home rig (EVO-X2 + RTX 5090). Combines a fast **1-Shot Animation Lab** with a full **Book-Chapter-to-Cartoon Story Studio** capable of producing 2-minute (30-shot) narrated, voiced, and scored animated episodes in ~45 minutes.
 
-## Two Built-In Modes (`http://127.0.0.1:5600`)
-
-### 1. 🧪 Shot Lab (Rapid Iteration Sandbox)
-- **Start Keyframe Stage:** Pull cast members directly from SongStudio (`cast.json`), upload any image, or generate Flux keyframes with a live **Redux Likeness Lock slider (`0.00 – 0.65`)**.
-- **Animation Workbench:** A/B test **Wan 2.2 14B (4-step Split-VRAM)** vs **Wan 2.2 5B**, choose `2.0s–5.0s` duration, pick from 7 **Camera Verb Presets**, toggle **Closed-Mouth** & **No-Morph** guards, and lock seeds.
-- **A/B Take Wall + Instant Post-FX:** Looping video cards with **`🧬 Clone Recipe`**, 1-second FFmpeg **Post-FX** (*Slow Push-In*, *Pull-Out*, *Handheld Drift*, *Pan*, *Speed 0.75×–1.35×*, *Color Grades*), and a **Mini Sequence Stitcher** (Hard Cut or 0.35s Crossfade).
-
-### 2. 📖 Story Studio (Book Chapter → Animated Cartoon Episode)
-- **Paste a Story or Load `.txt`/`.md`:** Define a consistent **Hero Bible** (signature outfit & silhouette for wide shots), pick an Art Style (`Classic 2D Cartoon`, `Warm 3D Storybook`, `Watercolor Anime`, `Cinematic Realistic`), Narrator & Hero **Kokoro TTS** voices, background music, and episode length (`10 / 20 / 30` shots × `3s / 4s / 5s`).
-- **Stage 1 — Qwen Showrunner:** Breaks the chapter into ~85% wide **Wan 2.2 14B** physical-action shots + key **Talking** beats with solo-character guards.
-- **Stage 2 — Visual Storyboard & Surgical Re-Roll:** Generates all Flux start frames first so you can inspect every shot and re-roll any single frame before committing GPU time.
-- **Stage 3 — Checkpointed Episode Build:** Kokoro TTS narration & dialogue, Wan 2.2 14B action clips with zero-freeze smooth pacing, automatic lip-sync routing (**Qwen4 Vision cel-shaded lip-sync** for 2D/Anime; **Sonic** with automatic fallback for 3D Storybook/Realistic), and FFmpeg music-mixed `episode.mp4` export.
+---
 
 ## Quick Start
 
@@ -21,6 +10,104 @@
 # Launch headless + open http://127.0.0.1:5600
 wscript C:\Projects\AnimLab\launch_animlab.vbs
 
-# Or run in terminal
+# Or run directly in terminal
 python C:\Projects\AnimLab\server.py
+```
+
+### Required Local Services
+
+| Service | Default URL | Role |
+|---|---|---|
+| **AnimLab UI & API** | `http://127.0.0.1:5600` | Studio web app, job runner, and story orchestrator |
+| **QwenMovieStudio (QMS)** | `http://127.0.0.1:4000` | Flux frame gen, Wan 2.2 5B/14B animate bridge, Kokoro TTS |
+| **Local Qwen LLM + Vision** | `http://127.0.0.1:8081` | Quick Story recipes, Showrunner storyboards, Vision mouth locator |
+| **ComfyUI (RTX 5090)** | `http://192.168.0.17:8188` | Flux, 2-pass Split-VRAM Wan 2.2 14B 4-step, Sonic lip-sync |
+
+---
+
+## Two Built-In Studio Modes
+
+### 1. 🧪 Shot Lab (Rapid 1-Shot Sandbox)
+Designed for fast 60–75 second experiments to master prompts, framing, and motion before committing to a full episode:
+- **Start Keyframe Stage:** Pull cast members directly from SongStudio (`C:\Projects\SongStudio\cast\cast.json`), upload any PNG/JPG, or generate Flux keyframes with a live **Redux Likeness Lock slider (`0.00 – 0.65`)**.
+- **Animation Workbench:** A/B test **Wan 2.2 14B (4-step Split-VRAM)** vs **Wan 2.2 5B**, choose `2.0s–5.0s` duration, pick from 7 **Camera Verb Presets** (*Ambient Still*, *Slow Dolly Forward*, *Slow Pan Right*, *Walking Away*, *Walking Toward*, *Portrait Breathe*, *Kinetic Action*), toggle **Closed-Mouth** & **No-Morph** guards, and lock seeds.
+- **A/B Take Wall + Instant Post-FX:** Looping video cards with **`🧬 Clone Recipe`**, 1-second FFmpeg **Post-FX** (*Slow Push-In*, *Pull-Out*, *Handheld Drift*, *Pan Right*, *Speed `0.75×–1.35×`*, *Color Grades*), and a **Mini Sequence Stitcher** (Hard Cut or `0.35s` Crossfade).
+
+### 2. 📖 Story Studio (Idea / Book Chapter → Full 2-Minute Animated Episode)
+Turn any 1-sentence idea, classic tale, exercise routine, or `.txt`/`.md` book chapter into a complete multi-shot animated episode:
+
+1. **⚡ Quick Story or Manual Setup:**
+   - Click **`⚡ Quick Story`**, type any idea (e.g. *"The Three Little Pigs using Cinematic Realistic camera, 20 shots"* or *"2-minute silent Karate kata with exciting music"*), and local Qwen returns a complete JSON recipe populating Title, Art Style, Shot Count, Shot Length, Narrator Voice (`None` supported for pure visual/music pieces), Hero Voice, Background Music, Hero Bible, and full Story Text.
+   - Or click **`📥 JSON`** to import a `.json` recipe generated by any external AI or script, or load a `.txt`/`.md` book chapter directly.
+2. **Stage 1 — `✨ Plan Storyboard (Qwen)`:**
+   - Breaks the story into 10 (~40s), 20 (~1.3m), or 30 (~2m) shots (~85% wide **Wan 2.2 14B** physical-action shots + 1–3 key **Talking** beats).
+   - Bakes the Hero Bible, Art Style, and solo-character guards into every Flux prompt.
+3. **Stage 2 — `🎨 Preview All Start Frames` & Surgical Re-Roll:**
+   - Generates all Flux start frames first (~6–10s/frame), popping thumbnails into the storyboard wall live as they finish.
+   - Visually inspect every frame *before* animating; edit any prompt/narration/shot type and click **`🎲 Generate / Re-Roll Frame`** on individual shots.
+4. **Stage 3 — `🎬 Build Animated Episode` (100% Checkpointed):**
+   - **Live Progress Bar + Rolling ETA** + **live per-shot `▶ Play` preview** (each shot lights up `✅ Animated` + `▶ Play` as it finishes so you can watch early shots while later shots render).
+   - **Zero-Freeze Smooth Pacing:** Uses smooth slight speed-fit (`setpts`, capped at `1.22×`) instead of frozen last-frame padding when narration runs slightly longer than a clip.
+   - **Smart Lip-Sync Routing:**
+     - `Classic 2D Cartoon` & `Watercolor Anime` → **Qwen4 Vision exact mouth detection** + Saturday-Morning Cartoon cel-shaded lip-sync.
+     - `Warm 3D Storybook` & `Cinematic Realistic` → **Sonic** on the 5090 → automatic fallback to **native 3D Wan 2.2 14B talking animation** for non-human/animal characters (no flat 2D mouth overlays on 3D!).
+   - **Surgical Re-Compilation:** Re-rolling 1 frame invalidates *only* that shot's clip — clicking **Build Animated Episode** skips all already-rendered shots and re-renders only the fixed shot (~90s) before re-muxing `episode.mp4`.
+
+---
+
+## Quick Story & JSON Import API
+
+Any external script or AI assistant can create a Story Studio project over HTTP:
+
+### `POST http://127.0.0.1:5600/api/story/quick_fill`
+```json
+{
+  "idea": "The Three Little Pigs using Cinematic Realistic camera, 20 shots",
+  "auto_plan": false
+}
+```
+Returns `{"jobId": "..."}` — poll `GET /api/jobs/<jobId>` until `"status": "done"`.
+
+### `POST http://127.0.0.1:5600/api/story/import_json`
+```json
+{
+  "title": "The Lighthouse Keeper's Kitten",
+  "style": "storybook_3d",
+  "target_shots": 30,
+  "shot_duration": 4.0,
+  "narrator_voice": "bm_george",
+  "hero_voice": "am_puck",
+  "music": "adventure_fantasy.wav",
+  "hero_desc": "a tiny cute 3D Pixar-style fluffy orange tabby kitten with emerald eyes and a yellow knitted sailor scarf",
+  "chapter_text": "On a rocky cliff above a sparkling blue sea..."
+}
+```
+- **Valid `style` keys:** `classic_2d`, `storybook_3d`, `watercolor_anime`, `cinematic_real`
+- **Valid `narrator_voice`:** `"none"` (silent / visuals + music only) or any of the 16 Kokoro voices (`bm_lewis`, `bm_george`, `bm_daniel`, `bm_fable`, `am_onyx`, `am_echo`, `am_adam`, `am_michael`, `am_puck`, `am_santa`, `bf_emma`, `bf_isabella`, `af_heart`, `af_bella`, `af_nova`, `af_sky`).
+- **Valid `music`:** Any `.wav` / `.mp3` in `C:\Projects\StoryStudio\music\` (e.g., `adventure_fantasy.wav`, `zen_tai_chi.wav`, `epic_action.wav`, `xianxia_action.wav`, `drama_emotional.wav`, `noir_mystery.wav`, `upbeat_comedy.wav`).
+
+---
+
+## Director's Playbook (Proven Best Practices)
+
+1. **`4.0s` (`~65 frames @ 16 fps`) is the Wan 2.2 14B sweet spot:** Safely below Wan's 81-frame (`5.0s`) ceiling with zero drift/morphing, ~90s/shot on RTX 5090, and matches natural ~4s narration beats.
+2. **Wide / Full-Body Shots = `Redux 0.00` + Consistent Hero Bible:** Tight headshot Redux pulls wide frames back into close-ups. Instead, keep the hero consistent across wide shots via unmistakable clothing/color silhouettes (*red zip jacket + khaki shorts*, *yellow sailor scarf*, *crimson hooded cloak*).
+3. **One Subject, One Clear Action, Zero Prompt Contradictions:** Never write *"solo, alone"* and *"crowd waving nearby"* in the same prompt (causes extra bodies/shells). Avoid rapid full-body twisting/shaking on 4-legged animals (causes extra limbs).
+4. **Two Characters in One Frame:** Use visually contrasting characters (size/species/color), explicit `"on the left... on the right..."` placement, and give active motion to only one character — or use classic **shot / reverse-shot**!
+
+---
+
+## Project Layout
+
+```text
+C:\Projects\AnimLab\
+├── engine.py            # Shot Lab backend (Flux, Wan 5B/14B, FFmpeg Post-FX, Sequence Stitcher)
+├── story_engine.py      # Story Studio backend (Quick Story, Qwen Showrunner, Kokoro TTS, Lip-Sync, Episode Build)
+├── server.py            # Multi-threaded HTTP server (port 5600) + background job & progress tracker
+├── launch_animlab.vbs   # 1-click headless launcher
+├── static\index.html    # Dual-mode web UI (Shot Lab + Story Studio)
+├── frames\              # Shot Lab start keyframes (gitignored)
+├── takes\               # Shot Lab animated clips & Post-FX takes (gitignored)
+├── sequences\           # Stitched mini sequences (gitignored)
+└── stories\             # Per-episode folders with story.json, frames, clips, TTS, and episode.mp4 (gitignored)
 ```
